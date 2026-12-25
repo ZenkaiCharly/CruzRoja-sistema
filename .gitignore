@@ -1,0 +1,27 @@
+# Configuracion privada y archivos de datos
+.env
+.env.*
+**/src/uploads/
+backups/
+*.dump
+*.backup
+*.zip
+*.key
+*.pem
+
+# Dependencias, compilaciones y herramientas
+**/node_modules/
+**/dist/
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Copias de instalacion, temporales y exportaciones de la base
+output/
+deploy/
+tmp/
+*.sql.gz
+cruzroja.sql
+.claude/
