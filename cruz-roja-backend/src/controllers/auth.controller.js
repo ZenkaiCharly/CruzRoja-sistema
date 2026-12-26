@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const pool = require('../config/db');
 const asyncHandler = require('../utils/asyncHandler');
 const { versionCredencial } = require('../utils/credenciales');
+const { registrarBitacora } = require('../utils/bitacora');
 const HASH_FICTICIO = bcrypt.hashSync('credencial-sintetica-sin-cuenta-asociada', 10);
 
 // POST /api/auth/login
@@ -25,6 +26,10 @@ const login = asyncHandler(async (req, res) => {
 
   const contrasenaValida = await bcrypt.compare(contrasena, usuario?.contrasena_hash || HASH_FICTICIO);
   if (!usuario || !usuario.activo || !contrasenaValida) {
+    await registrarBitacora({
+      usuarioId: usuario?.id, accion: 'LOGIN_FALLIDO', tablaAfectada: 'seguridad.usuarios',
+      detalle: `Usuario: ${nombre_usuario.trim()}`,
+    });
     return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
   }
 

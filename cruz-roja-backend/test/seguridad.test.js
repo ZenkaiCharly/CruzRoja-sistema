@@ -39,6 +39,7 @@ const db = {
     if (sql.includes('FROM seguridad.usuarios u WHERE')) {
       return { rows: estado.usuario.activo ? [estado.usuario] : [] };
     }
+    if (sql.includes("r.nombre = 'Administrador'")) return { rows: estado.objetivoAdmin ? [{}] : [] };
     if (sql.includes('SELECT 1 FROM seguridad.usuarios_roles')) {
       return { rows: valores[1].some((ruta) => estado.permisos.has(ruta)) ? [{}] : [] };
     }
@@ -166,9 +167,9 @@ test('permiso de personas permite sus alertas y catalogos, pero no administrar c
   assert.equal((await solicitar('/api/catalogos/__proto__')).status, 404);
 });
 
-test('crear usuario rechaza 7 caracteres y acepta 8 sin exponer el hash', async () => {
+test('crear usuario rechaza 11 caracteres y acepta 12 sin exponer el hash', async () => {
   estado.permisos.add('/usuarios');
-  for (const [contrasena, esperado] of [['Clave12', 400], ['Clave123', 201]]) {
+  for (const [contrasena, esperado] of [['Clave123456', 400], ['Clave1234567', 201]]) {
     const res = await solicitar('/api/usuarios', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ nombre_usuario: 'nueva_prueba', correo: 'qa@example.invalid', contrasena }),
@@ -177,7 +178,7 @@ test('crear usuario rechaza 7 caracteres y acepta 8 sin exponer el hash', async 
     const body = await res.json();
     assert.equal(body.contrasena_hash, undefined);
     if (esperado === 400) {
-      assert.equal(body.error, 'La contrasena debe tener al menos 8 caracteres.');
+      assert.equal(body.error, 'La contrasena debe tener al menos 12 caracteres.');
       assert.equal(estado.credencialCreada, undefined);
     } else {
       assert.equal(await bcrypt.compare(contrasena, estado.credencialCreada), true);
@@ -185,18 +186,18 @@ test('crear usuario rechaza 7 caracteres y acepta 8 sin exponer el hash', async 
   }
 });
 
-test('cambiar contrasena acepta 8 caracteres e invalida tokens anteriores', async () => {
+test('cambiar contrasena acepta 12 caracteres e invalida tokens anteriores', async () => {
   estado.permisos.add('/usuarios');
   const rechazada = await solicitar('/api/usuarios/1/contrasena', {
-    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contrasena: 'Clave12' }),
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contrasena: 'Clave123456' }),
   });
   assert.equal(rechazada.status, 400);
   assert.equal(estado.usuario.contrasena_hash, hash);
   const res = await solicitar('/api/usuarios/1/contrasena', {
-    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contrasena: 'Clave123' }),
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contrasena: 'Clave1234567' }),
   });
   assert.equal(res.status, 200);
-  assert.equal(await bcrypt.compare('Clave123', estado.usuario.contrasena_hash), true);
+  assert.equal(await bcrypt.compare('Clave1234567', estado.usuario.contrasena_hash), true);
   assert.equal((await solicitar('/api/auth/me')).status, 401);
   assert.ok(validarContrasena('corta'));
   assert.ok(validarContrasena('a'.repeat(73)));
@@ -264,6 +265,33 @@ test('el respaldo es solo para administradores y no acepta tablas inventadas', a
   assert.equal((await solicitar('/api/respaldo')).status, 200);
   assert.equal((await solicitar('/api/respaldo/tablas/pg_catalog.pg_authid')).status, 404);
   assert.ok(!estado.consultas.some((sql) => sql.includes('pg_authid')));
+});
+
+test('sin ser administrador no se dan roles, ni permisos, ni se toca a un administrador', async () => {
+  for (const ruta of ['/usuarios', '/roles', '/ventanas']) estado.permisos.add(ruta);
+  estado.objetivoAdmin = true;
+  const enviar = (ruta, method, cuerpo) => solicitar(ruta, {
+    method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo),
+  });
+  for (const [ruta, method, cuerpo] of [
+    ['/api/usuarios', 'POST', { nombre_usuario: 'x', correo: 'x@example.invalid', contrasena: 'ClaveLarga123', rol_ids: [1] }],
+    ['/api/usuarios/2/roles', 'PUT', { rol_ids: [1] }],
+    ['/api/usuarios/2/contrasena', 'PUT', { contrasena: 'ClaveLarga123' }],
+    ['/api/usuarios/2', 'DELETE'],
+    ['/api/roles/2/permisos', 'PUT', []],
+    ['/api/roles', 'POST', { nombre: 'x' }],
+    ['/api/ventanas/1', 'DELETE'],
+  ]) assert.equal((await enviar(ruta, method, cuerpo)).status, 403, `${method} ${ruta}`);
+});
+
+test('con captcha configurado el login sin verificacion se rechaza', async (t) => {
+  process.env.TURNSTILE_SECRET_KEY = 'clave-sintetica';
+  t.after(() => { delete process.env.TURNSTILE_SECRET_KEY; });
+  const res = await solicitar('/api/auth/login', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ nombre_usuario: 'prueba', contrasena: 'ClaveDePrueba123!' }),
+  });
+  assert.equal(res.status, 400);
 });
 
 test('firma PDF falsa se rechaza y se borra; un PDF real se registra', async () => {

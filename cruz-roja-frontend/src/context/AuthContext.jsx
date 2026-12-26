@@ -3,6 +3,10 @@ import * as authApi from '../api/auth';
 
 const AuthContext = createContext(null);
 
+const INACTIVIDAD_MS = 15 * 60 * 1000;
+const marcarActividad = () => localStorage.setItem('cr_actividad', String(Date.now()));
+const sesionVencida = () => Date.now() - Number(localStorage.getItem('cr_actividad') || Date.now()) > INACTIVIDAD_MS;
+
 export function AuthProvider({ children }) {
   const [usuario, setUsuario] = useState(() => {
     try {
@@ -26,6 +30,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let activo = true;
+    if (sesionVencida()) localStorage.removeItem('cr_token');
     const token = localStorage.getItem('cr_token');
     if (token) {
       Promise.all([authApi.obtenerPerfil(), authApi.obtenerMenu()])
@@ -50,8 +55,28 @@ export function AuthProvider({ children }) {
     return () => { activo = false; };
   }, []);
 
-  const iniciarSesion = async (nombre_usuario, contrasena) => {
-    const { token, usuario: datosUsuario } = await authApi.login(nombre_usuario, contrasena);
+  // La marca vive en localStorage para que cuente la actividad de cualquier pestaña.
+  useEffect(() => {
+    if (!usuario) return undefined;
+    marcarActividad();
+    const eventos = ['pointerdown', 'keydown', 'scroll', 'mousemove'];
+    const registrar = () => { if (!sesionVencida()) marcarActividad(); };
+    eventos.forEach((e) => window.addEventListener(e, registrar, { passive: true, capture: true }));
+    const revision = setInterval(() => {
+      if (!sesionVencida()) return;
+      localStorage.removeItem('cr_token');
+      localStorage.removeItem('cr_usuario');
+      window.location.assign('/login');
+    }, 30000);
+    return () => {
+      clearInterval(revision);
+      eventos.forEach((e) => window.removeEventListener(e, registrar, { capture: true }));
+    };
+  }, [usuario]);
+
+  const iniciarSesion = async (nombre_usuario, contrasena, captcha) => {
+    const { token, usuario: datosUsuario } = await authApi.login(nombre_usuario, contrasena, captcha);
+    marcarActividad();
     localStorage.setItem('cr_token', token);
     localStorage.setItem('cr_usuario', JSON.stringify(datosUsuario));
     setUsuario(datosUsuario);

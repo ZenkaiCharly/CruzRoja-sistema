@@ -10,8 +10,8 @@ function coincideCredencial(version, hash) {
 }
 
 function validarContrasena(contrasena) {
-  if (typeof contrasena !== 'string' || contrasena.length < 8) {
-    return 'La contrasena debe tener al menos 8 caracteres.';
+  if (typeof contrasena !== 'string' || contrasena.length < 12) {
+    return 'La contrasena debe tener al menos 12 caracteres.';
   }
   if (Buffer.byteLength(contrasena, 'utf8') > 72) {
     return 'La contrasena supera el limite de 72 bytes de bcrypt.';

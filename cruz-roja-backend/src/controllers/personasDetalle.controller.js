@@ -2,6 +2,7 @@ const pool = require('../config/db');
 const asyncHandler = require('../utils/asyncHandler');
 const { randomUUID } = require('node:crypto');
 const almacenamiento = require('../config/almacenamiento');
+const { registrarBitacora } = require('../utils/bitacora');
 
 const TIPOS = {
   'application/pdf': { ext: 'pdf', firma: Buffer.from('%PDF-') },
@@ -126,6 +127,9 @@ const descargarDocumento = asyncHandler(async (req, res) => {
   if (rows.length === 0) return res.status(404).json({ error: 'Documento no encontrado.' });
 
   const { ruta_archivo: clave, nombre_archivo: nombre } = rows[0];
+  await registrarBitacora({
+    usuarioId: req.user.id, accion: 'DESCARGA_DOC', tablaAfectada: 'expediente.documentos', registroId: rows[0].id,
+  });
   res.json({ url: await almacenamiento.urlDescarga(clave, nombreSeguro(nombre), mimeDeClave(clave)) });
 });
 

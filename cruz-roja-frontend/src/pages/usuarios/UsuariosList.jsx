@@ -66,7 +66,7 @@ function FormularioUsuario({ usuario, roles, onGuardar, onCancelar }) {
             value={datos.contrasena}
             onChange={(e) => setDatos((d) => ({ ...d, contrasena: e.target.value }))}
             required
-            minLength={8}
+            minLength={12}
             autoComplete="new-password"
           />
         </div>
@@ -244,7 +244,7 @@ export default function UsuariosList() {
           }}>
             <div className="field">
               <label htmlFor="nueva-clave">Nueva contrasena</label>
-              <input id="nueva-clave" type="password" autoComplete="new-password" minLength={8} required
+              <input id="nueva-clave" type="password" autoComplete="new-password" minLength={12} required
                 value={nuevaClave} onChange={(e) => setNuevaClave(e.target.value)} />
             </div>
             {errorClave && <p className="error-text">{errorClave}</p>}

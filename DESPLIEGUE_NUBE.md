@@ -88,3 +88,14 @@ de espacio en Inicio.
 - Supabase gratis no incluye respaldos automáticos y pausa el proyecto tras una semana sin uso.
 - Para usar el sistema en local también hacen falta las variables `R2_*` (con un bucket de pruebas)
   y ejecutar `migracion_006_almacenamiento.sql` en la base local.
+
+## Seguridad
+
+- En la base, Vercel entra como `cruzroja_app` (solo leer y escribir datos). Si se agregan tablas,
+  darle permisos con `GRANT` desde el usuario principal y ejecutar allí las migraciones.
+- `migracion_007_seguridad.sql` es obligatoria: sin ella no se puede iniciar sesión.
+- Captcha: `TURNSTILE_SECRET_KEY` (backend) y `VITE_TURNSTILE_SITE_KEY` (frontend). El widget debe
+  incluir el dominio de la página.
+- La sesión se cierra tras 15 minutos sin uso. Contraseñas de 12 caracteres como mínimo.
+- Solo un Administrador puede asignar roles, cambiar permisos o modificar a otro Administrador.
+- Si cambia la dirección del backend, actualizar `connect-src` en `cruz-roja-frontend/vercel.json`.

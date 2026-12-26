@@ -2,19 +2,19 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { validarContrasena } = require('../src/utils/credenciales');
 
-test('contrasenas de menos de 8 caracteres se rechazan', () => {
-  for (const clave of ['', '1234567']) {
-    assert.equal(validarContrasena(clave), 'La contrasena debe tener al menos 8 caracteres.');
+test('contrasenas de menos de 12 caracteres se rechazan', () => {
+  for (const clave of ['', '12345678901']) {
+    assert.equal(validarContrasena(clave), 'La contrasena debe tener al menos 12 caracteres.');
   }
 });
 
-test('contrasenas de exactamente 8 caracteres se aceptan', () => {
-  assert.equal(validarContrasena('Clave123'), null);
+test('contrasenas de exactamente 12 caracteres se aceptan', () => {
+  assert.equal(validarContrasena('Clave1234567'), null);
 });
 
 test('contrasenas deben ser texto', () => {
   for (const clave of [undefined, null, 12345678, [], {}]) {
-    assert.equal(validarContrasena(clave), 'La contrasena debe tener al menos 8 caracteres.');
+    assert.equal(validarContrasena(clave), 'La contrasena debe tener al menos 12 caracteres.');
   }
 });
 

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import Captcha, { CLAVE_CAPTCHA } from '../components/Captcha';
 
 export default function Login() {
   const { iniciarSesion } = useAuth();
@@ -9,16 +10,20 @@ export default function Login() {
   const [contrasena, setContrasena] = useState('');
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [captcha, setCaptcha] = useState('');
+  const [intento, setIntento] = useState(0); // cada token sirve una sola vez
 
   const manejarSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setEnviando(true);
     try {
-      await iniciarSesion(nombre_usuario, contrasena);
+      await iniciarSesion(nombre_usuario, contrasena, captcha);
       navigate('/');
     } catch (err) {
       setError(err?.response?.data?.error || 'No se pudo iniciar sesión.');
+      setCaptcha('');
+      setIntento((n) => n + 1);
     } finally {
       setEnviando(false);
     }
@@ -87,9 +92,11 @@ export default function Login() {
             />
           </div>
 
+          <Captcha key={intento} onToken={setCaptcha} />
+
           {error && <p className="error-text">{error}</p>}
 
-          <button type="submit" className="btn btn-primary" style={{ width: '100%', justifyContent: 'center', marginTop: 6 }} disabled={enviando}>
+          <button type="submit" className="btn btn-primary" style={{ width: '100%', justifyContent: 'center', marginTop: 6 }} disabled={enviando || (Boolean(CLAVE_CAPTCHA) && !captcha)}>
             {enviando ? 'Ingresando…' : 'Ingresar'}
           </button>
         </form>
